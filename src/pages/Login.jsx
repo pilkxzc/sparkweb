@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
-import { db } from '../firebase';
+import { auth, db } from '../firebase';
+import { createUserWithEmailAndPassword } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
 
 export default function Login() {
   const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const navigate = useNavigate();
-  const { currentUser } = useAuth();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -20,18 +21,22 @@ export default function Login() {
     }
 
     try {
-      // Create or update user profile
-      const userRef = doc(db, 'profiles', currentUser.uid);
-      await setDoc(userRef, {
+      // Створюємо користувача з email та паролем
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
+
+      // Створюємо профіль користувача в Firestore
+      await setDoc(doc(db, 'profiles', user.uid), {
         telegramUsername: username,
+        email: email,
         createdAt: new Date(),
         active: true
-      }, { merge: true });
+      });
 
       navigate('/');
     } catch (error) {
-      console.error('Error saving username:', error);
-      setError('Помилка при збереженні username');
+      console.error('Error creating user:', error);
+      setError(error.message);
     }
   };
 
@@ -46,6 +51,32 @@ export default function Login() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
+              Email
+            </label>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="input-field"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Пароль
+            </label>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="input-field"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
               Telegram Username
             </label>
             <input
@@ -53,17 +84,18 @@ export default function Login() {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="@username"
-              className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              className="input-field"
               required
             />
-            {error && <p className="text-red-500 text-sm mt-1">{error}</p>}
           </div>
+
+          {error && <p className="text-red-500 text-sm">{error}</p>}
 
           <button
             type="submit"
-            className="w-full bg-primary-500 text-white py-3 px-4 rounded-lg hover:bg-primary-600 transition-colors"
+            className="btn-primary w-full"
           >
-            Продовжити
+            Зареєструватися
           </button>
         </form>
         
